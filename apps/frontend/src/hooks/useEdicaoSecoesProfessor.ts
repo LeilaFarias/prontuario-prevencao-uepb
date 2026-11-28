@@ -6,6 +6,8 @@ const REENVIO_MS = 15_000;
 
 type Conteudo = Record<string, unknown>;
 
+export type ResultadoEnvio = "salvo" | "sem_conexao" | "servidor" | "erro";
+
 interface Opcoes {
   prontuarioId: string;
   secoesRemotas: Record<string, unknown>;
@@ -19,7 +21,7 @@ export function useEdicaoSecoesProfessor({ prontuarioId, secoesRemotas, aoDescar
   const [erro, setErro] = useState<string | null>(null);
 
   const fila = useRef(new Map<string, Conteudo>());
-  const voo = useRef<Promise<void> | null>(null);
+  const voo = useRef<Promise<ResultadoEnvio> | null>(null);
   const descartarRef = useRef(aoDescartar);
   descartarRef.current = aoDescartar;
 
@@ -27,11 +29,11 @@ export function useEdicaoSecoesProfessor({ prontuarioId, secoesRemotas, aoDescar
     if (fila.current.size === 0) setSecoes(secoesRemotas);
   }, [secoesRemotas]);
 
-  const executar = useCallback(async (): Promise<boolean> => {
+  const executar = useCallback(async (): Promise<ResultadoEnvio> => {
     while (fila.current.size > 0) {
       if (!navigator.onLine) {
         setSemConexao(true);
-        return false;
+        return "sem_conexao";
       }
       const [secaoId, conteudo] = fila.current.entries().next().value as [string, Conteudo];
       try {
@@ -60,33 +62,35 @@ export function useEdicaoSecoesProfessor({ prontuarioId, secoesRemotas, aoDescar
           );
           setPendentes(0);
           await descartarRef.current();
-          return false;
+          return "erro";
         }
         setPendentes(fila.current.size);
       } catch (err) {
         const status = err instanceof ApiError ? err.status : 0;
         if (status === 0 || status >= 500) {
           setSemConexao(true);
-          return false;
+          return status === 0 ? "sem_conexao" : "servidor";
         }
         fila.current.delete(secaoId);
         setPendentes(fila.current.size);
         setErro(err instanceof Error ? err.message : "Não foi possível salvar a edição.");
-        return false;
+        return "erro";
       }
     }
-    return true;
+    return "salvo";
   }, [prontuarioId]);
 
-  const enviar = useCallback((): Promise<void> => {
+  const enviar = useCallback((): Promise<ResultadoEnvio> => {
     if (voo.current) return voo.current;
-    const p = executar().then(
-      (completo) => {
+    const p: Promise<ResultadoEnvio> = executar().then(
+      (resultado) => {
         voo.current = null;
-        if (completo && fila.current.size > 0 && navigator.onLine) void enviar();
+        if (resultado === "salvo" && fila.current.size > 0 && navigator.onLine) return enviar();
+        return resultado;
       },
       () => {
         voo.current = null;
+        return "erro" as const;
       },
     );
     voo.current = p;
@@ -94,11 +98,11 @@ export function useEdicaoSecoesProfessor({ prontuarioId, secoesRemotas, aoDescar
   }, [executar]);
 
   const salvarSecao = useCallback(
-    (secaoId: SecaoId, conteudo: Conteudo): Promise<void> => {
+    async (secaoId: SecaoId, conteudo: Conteudo): Promise<void> => {
       setSecoes((atual) => ({ ...atual, [secaoId]: conteudo }));
       fila.current.set(secaoId, conteudo);
       setPendentes(fila.current.size);
-      return enviar();
+      await enviar();
     },
     [enviar],
   );
@@ -133,5 +137,6 @@ export function useEdicaoSecoesProfessor({ prontuarioId, secoesRemotas, aoDescar
     limparErro: () => setErro(null),
     temPendentes: () => fila.current.size > 0,
     salvarSecao,
+    enviarAgora: enviar,
   };
 }

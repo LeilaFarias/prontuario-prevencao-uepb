@@ -40,12 +40,13 @@ import ProcedimentosLeitura from "../components/ficha/revisao/ProcedimentosLeitu
 import { formatarDataHoraCompleta, lerSecao } from "../components/ficha/revisao/rotulos";
 import SangramentoLeitura from "../components/ficha/revisao/SangramentoLeitura";
 import AssinarModal from "../components/revisao/AssinarModal";
+import ConcluirEdicaoModal from "../components/revisao/ConcluirEdicaoModal";
 import DevolverModal from "../components/revisao/DevolverModal";
 import StatusBanner from "../components/revisao/StatusBanner";
 import { api, ApiError } from "../lib/api";
 import Skeleton from "../components/Skeleton";
 import Topbar from "../components/Topbar";
-import { useEdicaoSecoesProfessor } from "../hooks/useEdicaoSecoesProfessor";
+import { useEdicaoSecoesProfessor, type ResultadoEnvio } from "../hooks/useEdicaoSecoesProfessor";
 import { useProntuario, type ProntuarioRevisao } from "../hooks/useProntuario";
 import { salvarSecoesPendentes } from "../hooks/useSecao";
 import { EdicaoProfessorContext, type EdicaoProfessor } from "../lib/edicaoProfessor";
@@ -64,6 +65,7 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
   const [indice, setIndice] = useState(0);
   const [modalAssinar, setModalAssinar] = useState(false);
   const [modalDevolver, setModalDevolver] = useState(false);
+  const [modalConcluir, setModalConcluir] = useState(false);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [editando, setEditando] = useState(false);
   const chipAtivo = useRef<HTMLButtonElement | null>(null);
@@ -72,6 +74,7 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
     prontuarioId: prontuario.id,
     secoesRemotas: prontuario.secoes,
     aoDescartar: async () => {
+      setModalConcluir(false);
       setEditando(false);
       await onAtualizar();
     },
@@ -155,9 +158,11 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
     navigate("/fila");
   }
 
-  async function concluirEdicao() {
+  async function enviarEdicao(): Promise<ResultadoEnvio> {
     await salvarSecoesPendentes();
-    setEditando(false);
+    const resultado = await edicao.enviarAgora();
+    if (resultado !== "salvo") return resultado;
+    return edicao.temPendentes() ? "sem_conexao" : "salvo";
   }
 
 
@@ -314,7 +319,7 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
                 <div role="note" className="rounded-card border border-line bg-raised px-3.5 py-3 text-[12.5px] leading-relaxed text-ink">
                   Modo de edição: as alterações são salvas no servidor e ficam registradas no histórico de auditoria.
                 </div>
-                <button type="button" className="btn-ghost" onClick={() => void concluirEdicao()}>
+                <button type="button" className="btn-ghost" onClick={() => setModalConcluir(true)}>
                   Concluir edição
                 </button>
               </>
@@ -412,6 +417,14 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
         )}
       </footer>
 
+      <ConcluirEdicaoModal
+        open={modalConcluir}
+        onClose={() => setModalConcluir(false)}
+        pacienteNome={nomePaciente}
+        offline={offline}
+        onEnviar={enviarEdicao}
+        onSucesso={() => setEditando(false)}
+      />
       <AssinarModal
         open={modalAssinar}
         onClose={() => setModalAssinar(false)}

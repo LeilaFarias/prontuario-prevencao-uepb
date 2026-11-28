@@ -232,7 +232,7 @@ function FormularioConclusao({ prontuario }: { prontuario: LocalProntuario }) {
         )}
       </GrupoFicha>
 
-      <GrupoFicha titulo="Observações Adicionais (opcional)">
+      <GrupoFicha titulo="Observações Adicionais">
         <Controller
           control={control}
           name="informacoesAdicionais"
@@ -244,7 +244,6 @@ function FormularioConclusao({ prontuario }: { prontuario: LocalProntuario }) {
               placeholder="Registre outras informações relevantes, peculiaridades do caso, etc."
               multiline
               rows={4}
-              permiteMarcador={false}
               disabled={somenteLeitura}
             />
           )}

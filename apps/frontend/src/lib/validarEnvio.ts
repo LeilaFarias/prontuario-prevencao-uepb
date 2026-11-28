@@ -44,6 +44,15 @@ function lista<T>(v: unknown): Partial<T>[] {
 
 const falta = (itens: string[]): string | null => (itens.length > 0 ? `Falta: ${itens.join(", ")}` : null);
 
+function resumirRegistros(faltasPorRegistro: string[][], formatoUnico: (faltas: string[]) => string): string | null {
+  const incompletos = faltasPorRegistro
+    .map((faltas, i) => ({ faltas, numero: i + 1 }))
+    .filter(({ faltas }) => faltas.length > 0);
+  if (incompletos.length === 0) return null;
+  if (faltasPorRegistro.length === 1) return formatoUnico(incompletos[0]!.faltas);
+  return incompletos.map(({ numero, faltas }) => `Registro ${numero}: ${faltas.join(", ")}`).join(" · ");
+}
+
 type Verificador = (conteudo: unknown) => string | null;
 
 const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
@@ -162,6 +171,9 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
         .filter(([chave]) => !preenchido(((intra as { observacoes?: Record<string, string> }).observacoes ?? {})[chave]))
         .map(([, nome]) => nome);
       if (semObservacao.length > 0) faltas.push(`observações das alterações: ${semObservacao.join(", ")}`);
+      if (!preenchido((intra as { outrasAlteracoes?: string }).outrasAlteracoes)) {
+        faltas.push("outras alterações do exame intra oral (escreva \"Nenhuma\" se não houver)");
+      }
 
     return falta(faltas);
   },
@@ -169,8 +181,17 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
   sangramento: (c) => {
     const registros = lista<Sangramento["registros"][number]>(ler<Sangramento>(c).registros);
     if (registros.length === 0) return "Nenhum registro de sangramento";
-    if (!registros.some((r) => preenchido(r.data))) return "Registro de sangramento sem data";
-    return null;
+    return resumirRegistros(
+      registros.map((r) => {
+        const faltas: string[] = [];
+        if (!preenchido(r.data)) faltas.push("data");
+        if (!Object.values(r.dentes ?? {}).some((dente) => dente?.presente === true)) {
+          faltas.push("marcar ao menos 1 dente presente");
+        }
+        return faltas;
+      }),
+      (faltas) => falta(faltas) ?? "",
+    );
   },
 
   ihos: (c) => {
@@ -182,9 +203,13 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
         const nota = r.dentes?.[chave];
         return nota !== null && nota !== undefined;
       }).length;
-    const melhor = Math.max(...registros.map(avaliados));
-    if (melhor >= 6) return null;
-    return `Registro de IHOS incompleto: ${melhor} de 6 dentes avaliados`;
+    return resumirRegistros(
+      registros.map((r) => {
+        const total = avaliados(r);
+        return total >= 6 ? [] : [`${total} de 6 dentes avaliados`];
+      }),
+      (faltas) => `Registro de IHOS incompleto: ${faltas.join(", ")}`,
+    );
   },
 
   "cpod-ceod": (c) => {
@@ -203,10 +228,7 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
       return faltas;
     };
 
-    const porRegistro = registros.map(faltasDe);
-    if (porRegistro.some((f) => f.length === 0)) return null;
-    const maisProximo = porRegistro.reduce((a, b) => (b.length < a.length ? b : a));
-    return falta(maisProximo);
+    return resumirRegistros(registros.map(faltasDe), (faltas) => falta(faltas) ?? "");
   },
 
   "plano-preventivo": (c) => {
@@ -221,28 +243,23 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
     return null;
   },
 
-conclusao: (c) => {
-  const v = ler<Conclusao>(c);
+  conclusao: (c) => {
+    const v = ler<Conclusao>(c);
+    const faltas: string[] = [];
 
-  if (
-    v.tipoDesfecho !== "concluido" &&
-    v.tipoDesfecho !== "encaminhado"
-  ) {
-    return "Falta: desfecho";
-  }
+    if (v.tipoDesfecho === "concluido") {
+      if (!preenchido(v.concluidoEm)) faltas.push("data de conclusão");
+    } else if (v.tipoDesfecho === "encaminhado") {
+      if (!preenchido(v.encaminhamentoEm)) faltas.push("data do encaminhamento");
+      if (!preenchido(v.encaminhamentoPara)) faltas.push("destino do encaminhamento");
+    } else {
+      faltas.push("desfecho");
+    }
 
+    if (!preenchido(v.informacoesAdicionais)) faltas.push("observações adicionais");
 
-  const faltas: string[] = [];
-
-  if (v.tipoDesfecho === "concluido") {
-    if (!preenchido(v.concluidoEm)) faltas.push("data de conclusão");
-  } else {
-    if (!preenchido(v.encaminhamentoEm)) faltas.push("data do encaminhamento");
-    if (!preenchido(v.encaminhamentoPara)) faltas.push("destino do encaminhamento");
-  }
-
-  return falta(faltas);
-},
+    return falta(faltas);
+  },
 };
 
 export function validarEnvio(prontuario: Pick<LocalProntuario, "secoes"> & Partial<Pick<LocalProntuario, "status">>): ResultadoValidacao {
