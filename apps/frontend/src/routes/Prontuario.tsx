@@ -318,7 +318,18 @@ export default function Prontuario() {
     return (
       <div className="flex flex-1 flex-col">
         <Topbar titulo="Prontuário" onVoltar={() => navigate("/prontuarios")} />
-        <p className="px-6 pt-4 text-[14px] text-ink-soft">Prontuário não encontrado neste aparelho.</p>
+        <p role="status" className="px-6 pt-4 text-[14px] text-ink-soft">
+          {semConexao
+            ? "Não foi possível baixar este prontuário agora. Verifique a conexão e tente novamente."
+            : "Prontuário não encontrado neste aparelho."}
+        </p>
+        {semConexao && (
+          <div className="px-6 pt-3">
+            <button type="button" className="btn-primary" onClick={() => void recarregar()}>
+              Tentar de novo
+            </button>
+          </div>
+        )}
       </div>
     );
   }

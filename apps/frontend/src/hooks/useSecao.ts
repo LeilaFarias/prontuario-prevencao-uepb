@@ -7,9 +7,11 @@ import { lerProntuarioDecifrado, type LocalProntuario } from "../db/dexie";
 import { acessoVigente } from "../lib/acesso";
 import { confirmarInvalidacaoAssinatura } from "../lib/invalidacaoAssinatura";
 import { EdicaoProfessorContext } from "../lib/edicaoProfessor";
-import { AcessoExpiradoError, salvarSecaoLocal, type CabecalhoPaciente } from "../sync/queue";
+import { AcessoExpiradoError, AppBloqueadoError, salvarSecaoLocal, type CabecalhoPaciente } from "../sync/queue";
 
 const DEBOUNCE_MS = 800;
+const RETRY_SALVAR_MS = 3_000;
+const MAX_TENTATIVAS_SALVAR = 3;
 
 const salvadoresAtivos = new Set<() => Promise<void>>();
 
@@ -84,6 +86,7 @@ export function useSecao<T extends SchemaSecao>(
   const timer = useRef<number | undefined>(undefined);
   const ultimoSalvo = useRef<string>(JSON.stringify(inicial));
   const emAndamento = useRef(0);
+  const falhasSalvar = useRef(0);
   const montado = useRef(true);
 
   const salvar = useCallback(async () => {
@@ -124,10 +127,22 @@ export function useSecao<T extends SchemaSecao>(
         );
       }
 
+      falhasSalvar.current = 0;
       if (montado.current) setSalvoEm(Date.now());
     } catch (err) {
       if (err instanceof AcessoExpiradoError) restaurar();
-      else ultimoSalvo.current = anterior;
+      else {
+        ultimoSalvo.current = anterior;
+        console.error("[useSecao] falha ao salvar a seção:", err);
+        if (
+          !(err instanceof AppBloqueadoError) &&
+          montado.current &&
+          falhasSalvar.current < MAX_TENTATIVAS_SALVAR
+        ) {
+          falhasSalvar.current += 1;
+          timer.current = window.setTimeout(() => void salvarRef.current(), RETRY_SALVAR_MS);
+        }
+      }
     } finally {
       emAndamento.current -= 1;
       if (montado.current && timer.current === undefined && emAndamento.current === 0) {

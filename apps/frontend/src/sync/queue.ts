@@ -21,7 +21,13 @@ export const ULTIMO_SALVAMENTO_KEY = "prontuario:ultimoSalvamento";
 export const APP_BLOQUEADO_EVENT = "app:bloqueado";
 const INTERVALO_MS = 30_000;
 const DEBOUNCE_ONLINE_MS = 2_000;
-const LOTE = 200;
+const LOTE_MAX = 50;
+const LOTE_MIN = 5;
+const RETRY_BASE_MS = 3_000;
+const RETRY_MAX_MS = 30_000;
+let loteAtual = LOTE_MAX;
+let falhasSeguidas = 0;
+let agendadoRetry: number | undefined;
 const OPS_SUPORTADAS: ReadonlySet<string> = new Set(["create", "update", "delete", "enviar", "reabrir", "descartar"]);
 const ACESSO_DURACAO_MS = 4 * 60 * 60 * 1000;
 
@@ -239,7 +245,7 @@ async function executarFlush(): Promise<void> {
     const descartadas = await db.syncQueue.filter((o) => !OPS_SUPORTADAS.has(o.op)).delete();
     if (descartadas > 0) notifyQueueChanged();
     for (let primeira = true; ; primeira = false) {
-      const lote = await db.syncQueue.toCollection().limit(LOTE).toArray();
+      const lote = await db.syncQueue.toCollection().limit(loteAtual).toArray();
       const liberacoes = primeira ? await db.liberacoesOffline.filter((l) => !l.sincronizado).toArray() : [];
       if (lote.length === 0 && liberacoes.length === 0) break;
 
@@ -285,6 +291,9 @@ async function executarFlush(): Promise<void> {
         ],
       }, { timeoutMs: TIMEOUT_FLUSH_MS });
 
+      falhasSeguidas = 0;
+      loteAtual = Math.min(LOTE_MAX, loteAtual * 2);
+
       if (liberacoes.length > 0) {
         await Promise.all(liberacoes.map((l) => db.liberacoesOffline.update(l.id, { sincronizado: true })));
       }
@@ -309,8 +318,23 @@ async function executarFlush(): Promise<void> {
 
       if (apagar.length === 0) break;
     }
-  } catch {
+  } catch (err) {
+    falhasSeguidas += 1;
+    loteAtual = Math.max(LOTE_MIN, Math.floor(loteAtual / 2));
+    console.warn("[sync] flush falhou:", err);
+    if (deveTentarDeNovo(err)) agendarNovaTentativa();
   }
+}
+
+function deveTentarDeNovo(err: unknown): boolean {
+  if (!(err instanceof ApiError)) return true;
+  return err.status === 0 || err.status === 408 || err.status === 429 || err.status >= 500;
+}
+
+function agendarNovaTentativa(): void {
+  window.clearTimeout(agendadoRetry);
+  const espera = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * 2 ** (falhasSeguidas - 1));
+  agendadoRetry = window.setTimeout(() => void flush(), espera);
 }
 
 async function tratarEnviosRecusados(envios: EnvioSincronizado[]): Promise<void> {
@@ -398,7 +422,11 @@ export async function enviarAoProfessor(prontuarioId: string): Promise<Resultado
   if (pendentes > 0) return { tipo: "offline", salvoEm: await enfileirarEnvio(prontuarioId) };
 
   try {
-    const resultado = await api.post<ResultadoEnvio>(`/prontuarios/${encodeURIComponent(prontuarioId)}/enviar`, {});
+    const resultado = await api.post<ResultadoEnvio>(
+      `/prontuarios/${encodeURIComponent(prontuarioId)}/enviar`,
+      {},
+      { timeoutMs: TIMEOUT_FLUSH_MS },
+    );
     if (!resultado.ok) {
       if (resultado.erro === "professor_nao_encontrado") return { tipo: "professor_nao_encontrado" };
       return { tipo: "erro", mensagem: "Não foi possível enviar o prontuário. Tente novamente." };

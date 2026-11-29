@@ -136,11 +136,22 @@ export async function cifrarSecoes(
   return Object.fromEntries(entradas);
 }
 
-async function decifrarSecoes(chave: CryptoKey, secoes: Record<string, unknown>): Promise<Record<string, any>> {
+async function decifrarSecoes(
+  chave: CryptoKey,
+  secoes: Record<string, unknown>,
+  tolerante = false,
+): Promise<Record<string, any>> {
   const entradas = await Promise.all(
-    Object.entries(secoes).map(
-      async ([id, valor]) => [id, typeof valor === "string" ? JSON.parse(await decifrar(chave, valor)) : valor] as const,
-    ),
+    Object.entries(secoes).map(async ([id, valor]) => {
+      if (typeof valor !== "string") return [id, valor] as const;
+      try {
+        return [id, JSON.parse(await decifrar(chave, valor))] as const;
+      } catch (erro) {
+        if (!tolerante) throw erro;
+        console.warn(`[dexie] seção "${id}" não pôde ser decifrada; exibida vazia:`, erro);
+        return [id, {}] as const;
+      }
+    }),
   );
   return Object.fromEntries(entradas);
 }
@@ -148,7 +159,7 @@ async function decifrarSecoes(chave: CryptoKey, secoes: Record<string, unknown>)
 export async function decifrarProntuario(p: LocalProntuario): Promise<LocalProntuario> {
   const chave = getChave();
   if (!chave) return { ...ocultarCamposPaciente(p), secoes: {} };
-  const [comCampos, secoes] = await Promise.all([decifrarCamposPaciente(chave, p), decifrarSecoes(chave, p.secoes)]);
+  const [comCampos, secoes] = await Promise.all([decifrarCamposPaciente(chave, p), decifrarSecoes(chave, p.secoes, true)]);
   return { ...comCampos, secoes };
 }
 
