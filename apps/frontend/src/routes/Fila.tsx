@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertCircle, AlertTriangle, Check, Clock, RotateCcw } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Clock, RefreshCw, RotateCcw } from "lucide-react";
 import type { AbaFila, FilaRevisaoResponse, FiltroFila, ItemFilaRevisao } from "@prontuario/shared";
 import { api } from "../lib/api";
 import { marcarObsoleto } from "../lib/cacheDados";
@@ -215,7 +215,7 @@ export default function Fila() {
   const filtroApi = aba === "enviados" && escopo === "todos" ? "todos" : aba;
   const prefixoCache = usuario ? `${usuario.id}:fila:` : null;
 
-  const { dados, erro, carregando, recarregar } = useDadosCache<FilaRevisaoResponse>(
+  const { dados, erro, carregando, atualizando, recarregar } = useDadosCache<FilaRevisaoResponse>(
     prefixoCache ? `${prefixoCache}${filtroApi}` : null,
     () => api.get<FilaRevisaoResponse>(`/fila-revisao?filtro=${filtroApi}`),
     { validoPorMs: VALIDO_POR_MS },
@@ -247,6 +247,15 @@ export default function Fila() {
             <h1 className="font-display text-[26px] font-semibold leading-[1.15] text-ink">Fila de revisão</h1>
             <p className="mt-0.5 text-[12.5px] text-ink-soft">{subtitulo}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => void recarregar()}
+            disabled={atualizando}
+            aria-label="Atualizar fila"
+            className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-prof disabled:opacity-60"
+          >
+            <RefreshCw size={18} className={atualizando ? "animate-spin" : ""} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
@@ -304,6 +313,12 @@ export default function Fila() {
       )}
 
       <main className="flex flex-1 flex-col px-5 pb-4 pt-1">
+        {dados && erro && (
+          <p role="alert" className="banner-erro mb-2.5">
+            Não foi possível atualizar agora. {erro.mensagem}
+          </p>
+        )}
+
         {carregando && (
           <ul className="flex flex-col gap-2.5" aria-busy="true" aria-label="Carregando fila">
             {[0, 1, 2].map((i) => (
