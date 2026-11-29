@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { loginSchema, type LoginInput, type LoginResponse } from "@prontuario/shared";
 import { api, TIMEOUT_SYNC_MS } from "../lib/api";
 import { saveSession } from "../lib/session";
+import { solicitarPersistencia } from "../lib/storage";
 import { rotaInicial } from "../lib/rotas";
 import VersaoApp from "../components/VersaoApp";
 
@@ -42,6 +43,8 @@ export default function Login() {
     try {
       const sessao = await api.post<LoginResponse>("/auth/login", dados);
       saveSession(sessao);
+
+      void solicitarPersistencia();
 
       // Pré-carrega a lista usada pelo seletor de professor antes de entrar no app.
       // Se a rede falhar, mantém o cache anterior e não impede o login.
