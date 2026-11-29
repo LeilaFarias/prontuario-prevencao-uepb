@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, WifiOff } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, WifiOff } from "lucide-react";
 import {
   SECOES,
   conclusaoSchema,
@@ -68,6 +68,10 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
   const [modalConcluir, setModalConcluir] = useState(false);
   const [offline, setOffline] = useState(!navigator.onLine);
   const [editando, setEditando] = useState(false);
+  const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const secoesOriginais = useRef<Record<string, unknown>>({});
+  const secoesEditadas = useRef(new Set<SecaoId>());
   const chipAtivo = useRef<HTMLButtonElement | null>(null);
 
   const edicao = useEdicaoSecoesProfessor({
@@ -128,6 +132,41 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
   const podeEditar = aguardando && ehSupervisor;
   const salvandoAlteracoes = edicao.pendentes > 0;
 
+  const salvarSecaoRegistrando = useCallback(
+    async (secaoId: SecaoId, conteudo: Record<string, unknown>) => {
+      secoesEditadas.current.add(secaoId);
+      await edicao.salvarSecao(secaoId, conteudo);
+    },
+    [edicao.salvarSecao],
+  );
+
+  function iniciarEdicao() {
+    secoesOriginais.current = JSON.parse(JSON.stringify(edicao.secoes)) as Record<string, unknown>;
+    secoesEditadas.current = new Set();
+    setEditando(true);
+  }
+
+  async function cancelarEdicao() {
+    if (cancelando) return;
+    setCancelando(true);
+    try {
+      await salvarSecoesPendentes();
+      const editadas = [...secoesEditadas.current];
+      if (editadas.length > 0) {
+        if (!window.confirm("Descartar as alterações feitas nesta edição? As seções voltarão ao conteúdo de antes.")) return;
+        for (const secaoId of editadas) {
+          await edicao.salvarSecao(secaoId, (secoesOriginais.current[secaoId] ?? {}) as Record<string, unknown>);
+        }
+        if (edicao.temPendentes()) return;
+        await onAtualizar();
+      }
+      secoesEditadas.current = new Set();
+      setEditando(false);
+    } finally {
+      setCancelando(false);
+    }
+  }
+
   const valorEdicao = useMemo<EdicaoProfessor>(
     () => ({
       prontuario: {
@@ -142,9 +181,9 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
         alunoTitularId: prontuario.alunoTitularId,
         professorSupervisorId: prontuario.professorSupervisorId ?? undefined,
       },
-      salvarSecao: edicao.salvarSecao,
+      salvarSecao: salvarSecaoRegistrando,
     }),
-    [prontuario.id, prontuario.pacienteNome, prontuario.pacienteDataNascimento, prontuario.alunoTitularId, prontuario.professorSupervisorId, edicao.secoes, edicao.salvarSecao],
+    [prontuario.id, prontuario.pacienteNome, prontuario.pacienteDataNascimento, prontuario.alunoTitularId, prontuario.professorSupervisorId, edicao.secoes, salvarSecaoRegistrando],
   );
 
   async function voltarParaFila() {
@@ -290,25 +329,43 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
 
 
         {aguardando && pendenciasFicha.length > 0 && (
-          <section aria-label="Pendências da ficha" className="rounded-card border border-alt/30 bg-alt-tint p-4">
-            <p className="text-[13px] font-semibold text-alt">Enviado com pendências</p>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-ink">
-              Para o aluno concluir, use “Devolver” e escolha o motivo “Campo incompleto”.
-            </p>
-            <ul className="mt-2 flex flex-col gap-1.5">
-              {pendenciasFicha.map((p) => (
-                <li key={p.secaoId}>
-                  <button
-                    type="button"
-                    onClick={() => setIndice(SECOES.findIndex((s) => s.id === p.secaoId))}
-                    className="w-full text-left text-[12.5px] text-ink"
-                  >
-                    <span className="font-semibold">{p.secao}</span>
-                    <span className="block text-ink-soft">{p.mensagem}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+          <section aria-label="Pendências da ficha" className="rounded-card border border-alt/30 bg-alt-tint">
+            <button
+              type="button"
+              aria-expanded={pendenciasAbertas}
+              onClick={() => setPendenciasAbertas((v) => !v)}
+              className="flex w-full items-center gap-2 p-4 text-left"
+            >
+              <span className="min-w-0 flex-1 text-[13px] font-semibold text-alt">
+                Enviado com pendências ({pendenciasFicha.length})
+              </span>
+              {pendenciasAbertas ? (
+                <ChevronUp size={16} className="shrink-0 text-alt" aria-hidden="true" />
+              ) : (
+                <ChevronDown size={16} className="shrink-0 text-alt" aria-hidden="true" />
+              )}
+            </button>
+            {pendenciasAbertas && (
+              <div className="px-4 pb-4">
+                <p className="text-[12.5px] leading-relaxed text-ink">
+                  Para o aluno concluir, use “Devolver” e escolha o motivo “Campo incompleto”.
+                </p>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {pendenciasFicha.map((p) => (
+                    <li key={p.secaoId}>
+                      <button
+                        type="button"
+                        onClick={() => setIndice(SECOES.findIndex((s) => s.id === p.secaoId))}
+                        className="w-full text-left text-[12.5px] text-ink"
+                      >
+                        <span className="font-semibold">{p.secao}</span>
+                        <span className="block text-ink-soft">{p.mensagem}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
         )}
 
@@ -319,12 +376,17 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
                 <div role="note" className="rounded-card border border-line bg-raised px-3.5 py-3 text-[12.5px] leading-relaxed text-ink">
                   Modo de edição: as alterações são salvas no servidor e ficam registradas no histórico de auditoria.
                 </div>
-                <button type="button" className="btn-ghost" onClick={() => setModalConcluir(true)}>
-                  Concluir edição
-                </button>
+                <div className="grid grid-cols-2 gap-3">
+                  <button type="button" className="btn-ghost" disabled={cancelando} onClick={() => void cancelarEdicao()}>
+                    Cancelar edição
+                  </button>
+                  <button type="button" className="btn-ghost" disabled={cancelando} onClick={() => setModalConcluir(true)}>
+                    Concluir edição
+                  </button>
+                </div>
               </>
             ) : (
-              <button type="button" className="btn-ghost" disabled={offline} onClick={() => setEditando(true)}>
+              <button type="button" className="btn-ghost" disabled={offline} onClick={iniciarEdicao}>
                 Editar ficha
               </button>
             )}

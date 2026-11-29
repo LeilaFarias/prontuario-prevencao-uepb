@@ -9,6 +9,13 @@ import {
   ocultarCamposPaciente,
 } from "../lib/chaveLocal";
 
+export interface DevolucaoRegistrada {
+  devolvidoEm?: string;
+  devolvidoPorNome?: string;
+  motivoDevolucao?: string;
+  comentarioDevolucao?: string;
+}
+
 export type LocalStatus = "em_andamento" | "enviado" | "assinado" | "devolvido" | "transferido";
 
 export interface LocalProntuario {
@@ -36,6 +43,7 @@ export interface LocalProntuario {
   devolvidoPorNome?: string;
   motivoDevolucao?: string;
   comentarioDevolucao?: string;
+  devolucaoAnterior?: DevolucaoRegistrada;
   vistoPeloAluno?: boolean;
   sinalizadoDuplicidade?: boolean;
   duplicidadeEmAnalise?: boolean;

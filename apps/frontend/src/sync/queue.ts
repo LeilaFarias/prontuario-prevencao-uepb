@@ -458,6 +458,15 @@ export async function reabrirParaCorrecao(prontuarioId: string): Promise<void> {
     await db.prontuarios.put({
       ...atual,
       status: "em_andamento",
+      devolucaoAnterior:
+        atual.devolvidoEm || atual.comentarioDevolucao
+          ? {
+              devolvidoEm: atual.devolvidoEm,
+              devolvidoPorNome: atual.devolvidoPorNome,
+              motivoDevolucao: atual.motivoDevolucao,
+              comentarioDevolucao: atual.comentarioDevolucao,
+            }
+          : atual.devolucaoAnterior,
       devolvidoEm: undefined,
       devolvidoPorNome: undefined,
       motivoDevolucao: undefined,
