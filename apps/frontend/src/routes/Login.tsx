@@ -91,6 +91,9 @@ export default function Login() {
       </div>
       <h1 className="mt-5 text-center font-display text-[24px] font-medium text-ink">Prontuário Digital</h1>
       <p className="mt-1 text-center text-[12.5px] text-ink-soft">Clínica de Prevenção em Saúde Bucal · UEPB</p>
+      <div className="mt-1 text-center">
+        <VersaoApp compacta />
+      </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-10 flex flex-col gap-4" noValidate>
         <div>
@@ -162,8 +165,7 @@ export default function Login() {
       </p>
 
       <div className="mt-auto pt-8 text-center">
-        <Link to="/privacidade" className="mb-3 inline-block text-[12px] font-medium text-primary">Privacidade e segurança</Link>
-        <VersaoApp compacta />
+        <Link to="/privacidade" className="inline-block text-[12px] font-medium text-primary">Privacidade e segurança</Link>
       </div>
     </main>
   );
