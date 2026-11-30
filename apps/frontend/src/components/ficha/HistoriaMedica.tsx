@@ -1,12 +1,13 @@
 import { Controller, useWatch } from "react-hook-form";
-import { useLiveQuery } from "dexie-react-hooks";
 import { historiaMedicaSchema } from "@prontuario/shared";
-import { lerProntuarioDecifrado, type LocalProntuario } from "../../db/dexie";
+import type { LocalProntuario } from "../../db/dexie";
+import { useProntuarioFicha } from "../../hooks/useProntuarioFicha";
 import { useSecao } from "../../hooks/useSecao";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import CampoTexto from "./CampoTexto";
 import GrupoFicha from "./GrupoFicha";
 import SegmentedToggle from "./SegmentedToggle";
+import { EsqueletoSecao } from "../Skeleton";
 
 type ChaveSimNao = "temDoenca" | "emTratamento" | "usaMedicamento";
 type ChaveTexto = "qualDoenca" | "qualTratamento" | "qualMedicamento" | "tempoMedicamento";
@@ -130,7 +131,7 @@ function FormularioHistoriaMedica({ prontuario }: { prontuario: LocalProntuario 
 }
 
 export default function HistoriaMedica({ prontuarioId }: { prontuarioId: string }) {
-  const prontuario = useLiveQuery(() => lerProntuarioDecifrado(prontuarioId), [prontuarioId]);
-  if (!prontuario) return null;
+  const prontuario = useProntuarioFicha(prontuarioId);
+  if (!prontuario) return <EsqueletoSecao />;
   return <FormularioHistoriaMedica prontuario={prontuario} />;
 }

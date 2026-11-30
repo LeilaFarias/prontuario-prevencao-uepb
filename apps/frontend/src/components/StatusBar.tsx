@@ -8,8 +8,14 @@ function formatarHora(ts: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function StatusBar({ className = "" }: { className?: string }) {
+interface Props {
+  className?: string;
+  salvoEmPadrao?: number;
+}
+
+export default function StatusBar({ className = "", salvoEmPadrao }: Props) {
   const { online, pendentes, ultimoSalvamento } = useSyncStatus();
+  const salvoEm = ultimoSalvamento ?? (salvoEmPadrao && salvoEmPadrao > 0 ? salvoEmPadrao : null);
 
   if (!online) {
     const texto =
@@ -42,7 +48,7 @@ export default function StatusBar({ className = "" }: { className?: string }) {
     );
   }
 
-  if (ultimoSalvamento !== null) {
+  if (salvoEm !== null) {
     return (
       <span
         role="status"
@@ -50,7 +56,7 @@ export default function StatusBar({ className = "" }: { className?: string }) {
       >
         <RefreshCw size={12} className="shrink-0" aria-hidden="true" />
         <span className="leading-none">
-          Salvo neste aparelho às {formatarHora(ultimoSalvamento)}
+          Salvo neste aparelho às {formatarHora(salvoEm)}
         </span>
       </span>
     );

@@ -40,7 +40,6 @@ interface Props {
   prontuario: LocalProntuario;
   onAbrir: () => void;
   onSolicitarAcesso: () => void;
-  onCorrigir: () => void;
   onDescartar?: () => void;
 }
 
@@ -50,7 +49,7 @@ function timestampValido(valor: string | number | undefined): number | null {
   return Number.isFinite(ts) && ts > 0 ? ts : null;
 }
 
-export default function ProntuarioCard({ prontuario: p, onAbrir, onSolicitarAcesso, onCorrigir, onDescartar }: Props) {
+export default function ProntuarioCard({ prontuario: p, onAbrir, onSolicitarAcesso, onDescartar }: Props) {
   const { pacienteNome, pacienteDataNascimento, bloqueado: dadosBloqueados, carregando } = usePacienteDecifrado(p);
   const semNome = !dadosBloqueados && !carregando && pacienteNome.trim() === "";
   const vigente = acessoVigente(p);
@@ -143,11 +142,6 @@ export default function ProntuarioCard({ prontuario: p, onAbrir, onSolicitarAces
     aoClicar();
   }
 
-  function aoCorrigir(e: MouseEvent<HTMLButtonElement>) {
-    e.stopPropagation();
-    onCorrigir();
-  }
-
   function aoDescartar(e: MouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
     onDescartar?.();
@@ -208,11 +202,6 @@ export default function ProntuarioCard({ prontuario: p, onAbrir, onSolicitarAces
           </span>
         )}
         {acao && <span className="ml-auto text-[12.5px] font-semibold text-primary">{acao}</span>}
-        {p.status === "devolvido" && (
-          <button type="button" onClick={aoCorrigir} className="ml-auto text-[12.5px] font-semibold text-primary">
-            Corrigir
-          </button>
-        )}
       </div>
 
       {podeDescartar && (

@@ -1,17 +1,26 @@
 import { Controller, useWatch } from "react-hook-form";
-import { useLiveQuery } from "dexie-react-hooks";
 import { dadosPessoaisSchema, type DadosPessoais as DadosPessoaisValores } from "@prontuario/shared";
-import { lerProntuarioDecifrado, type LocalProntuario } from "../../db/dexie";
+import type { LocalProntuario } from "../../db/dexie";
+import { useProntuarioFicha } from "../../hooks/useProntuarioFicha";
 import { useSecao } from "../../hooks/useSecao";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import { formatarIdade } from "../../lib/idade";
-import { formatarCep, limparCep, limparUf } from "../../lib/mascaras";
+import {
+  formatarCartaoSus,
+  formatarCep,
+  formatarCpf,
+  limparCartaoSus,
+  limparCep,
+  limparCpf,
+  limparUf,
+} from "../../lib/mascaras";
 import CampoData from "./CampoData";
 import CampoSelect from "./CampoSelect";
 import CampoTexto, { type CampoTextoProps } from "./CampoTexto";
 import GrupoFicha from "./GrupoFicha";
 import { ESCOLARIDADES } from "./opcoes";
 import SegmentedToggle from "./SegmentedToggle";
+import { EsqueletoSecao } from "../Skeleton";
 
 type ChaveTexto =
   | "nomeCompleto"
@@ -140,6 +149,38 @@ function FormularioDadosPessoais({ prontuario }: { prontuario: LocalProntuario }
             render={({ field }) => <CampoTexto label="Idade" value={field.value} onChange={field.onChange} disabled />}
           />
         </div>
+
+        <Controller
+          control={control}
+          name="cpfCrianca"
+          render={({ field }) => (
+            <CampoTexto
+              label="CPF da criança"
+              value={formatarCpf(field.value)}
+              onChange={(v) => field.onChange(limparCpf(v))}
+              placeholder="000.000.000-00"
+              inputMode="numeric"
+              maxLength={14}
+              disabled={somenteLeitura}
+            />
+          )}
+        />
+
+        <Controller
+          control={control}
+          name="cartaoSus"
+          render={({ field }) => (
+            <CampoTexto
+              label="Número do Cartão SUS"
+              value={formatarCartaoSus(field.value)}
+              onChange={(v) => field.onChange(limparCartaoSus(v))}
+              placeholder="000 0000 0000 0000"
+              inputMode="numeric"
+              maxLength={18}
+              disabled={somenteLeitura}
+            />
+          )}
+        />
 
         <Controller
           control={control}
@@ -274,7 +315,7 @@ function FormularioDadosPessoais({ prontuario }: { prontuario: LocalProntuario }
 }
 
 export default function DadosPessoais({ prontuarioId }: { prontuarioId: string }) {
-  const prontuario = useLiveQuery(() => lerProntuarioDecifrado(prontuarioId), [prontuarioId]);
-  if (!prontuario) return null;
+  const prontuario = useProntuarioFicha(prontuarioId);
+  if (!prontuario) return <EsqueletoSecao />;
   return <FormularioDadosPessoais prontuario={prontuario} />;
 }

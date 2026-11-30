@@ -1,14 +1,15 @@
 import { Controller, useWatch } from "react-hook-form";
-import { useLiveQuery } from "dexie-react-hooks";
 import { UserX } from "lucide-react";
 import { examesSchema } from "@prontuario/shared";
-import { lerProntuarioDecifrado, type LocalProntuario } from "../../db/dexie";
+import type { LocalProntuario } from "../../db/dexie";
+import { useProntuarioFicha } from "../../hooks/useProntuarioFicha";
 import { useSecao } from "../../hooks/useSecao";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import CampoTexto from "./CampoTexto";
 import ExamRow from "./ExamRow";
 import GrupoFicha from "./GrupoFicha";
 import SegmentedToggle from "./SegmentedToggle";
+import { EsqueletoSecao } from "../Skeleton";
 
 const OPCOES_SIM_NAO = [
   { value: "sim", label: "Sim" },
@@ -92,7 +93,7 @@ function FormularioExames({ prontuario }: { prontuario: LocalProntuario }) {
           name="extraOral.aberturaAnormal"
           render={({ field }) => (
             <SegmentedToggle
-              label="Abertura anormal da boca?"
+              label="Alteração da abertura bucal?"
               value={field.value === null ? null : field.value ? "sim" : "nao"}
               onChange={(v) => {
                 const resposta = v === "sim";
@@ -175,7 +176,7 @@ function FormularioExames({ prontuario }: { prontuario: LocalProntuario }) {
 }
 
 export default function Exames({ prontuarioId }: { prontuarioId: string }) {
-  const prontuario = useLiveQuery(() => lerProntuarioDecifrado(prontuarioId), [prontuarioId]);
-  if (!prontuario) return null;
+  const prontuario = useProntuarioFicha(prontuarioId);
+  if (!prontuario) return <EsqueletoSecao />;
   return <FormularioExames prontuario={prontuario} />;
 }

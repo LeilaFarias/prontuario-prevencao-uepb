@@ -1,8 +1,8 @@
 import { useWatch } from "react-hook-form";
-import { useLiveQuery } from "dexie-react-hooks";
 import { Droplet, Plus } from "lucide-react";
 import { sangramentoSchema, type RegistroSangramentoDados } from "@prontuario/shared";
-import { lerProntuarioDecifrado, type LocalProntuario } from "../../db/dexie";
+import type { LocalProntuario } from "../../db/dexie";
+import { useProntuarioFicha } from "../../hooks/useProntuarioFicha";
 import { useSecao } from "../../hooks/useSecao";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import { hojeISO } from "../../lib/data";
@@ -10,6 +10,7 @@ import { gerarDentesVazios } from "../../lib/odontograma";
 import { uuid } from "../../lib/uuid";
 import GrupoFicha from "./GrupoFicha";
 import RegistroSangramento from "./RegistroSangramento";
+import { EsqueletoSecao } from "../Skeleton";
 
 function IndicadorSalvamento({ salvando, jaSalvou }: { salvando: boolean; jaSalvou: boolean }) {
   const { pendentes, online } = useSyncStatus();
@@ -102,7 +103,7 @@ function FormularioSangramento({ prontuario }: { prontuario: LocalProntuario }) 
 }
 
 export default function Sangramento({ prontuarioId }: { prontuarioId: string }) {
-  const prontuario = useLiveQuery(() => lerProntuarioDecifrado(prontuarioId), [prontuarioId]);
-  if (!prontuario) return null;
+  const prontuario = useProntuarioFicha(prontuarioId);
+  if (!prontuario) return <EsqueletoSecao />;
   return <FormularioSangramento prontuario={prontuario} />;
 }

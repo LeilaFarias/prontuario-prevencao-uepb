@@ -215,21 +215,23 @@ export async function aplicarRemoto(remoto: ProntuarioRemoto): Promise<boolean> 
       (remoto.sinalizadoDuplicidade === 1) !== Boolean(local.sinalizadoDuplicidade) ||
       (remoto.duplicidadeEmAnalise === 1) !== Boolean(local.duplicidadeEmAnalise) ||
       (remoto.transferidoDe ?? null) !== (local.transferidoDe ?? null) ||
-      (remoto.transferidoPara ?? null) !== (local.transferidoPara ?? null);
+      (remoto.transferidoPara ?? null) !== (local.transferidoPara ?? null) ||
+      (novoStatus === "devolvido" && (remoto.devolvidoEm ?? null) !== (local.devolvidoEm ?? null));
 
-    const pendentes = await db.syncQueue.where("prontuarioId").equals(local.id).count();
+    const fila = await db.syncQueue.where("prontuarioId").equals(local.id).toArray();
+    const pendentes = fila.length;
 
     if (pendentes > 0) {
+      if (novoStatus === "devolvido" && fila.some((o) => o.op === "reabrir")) return false;
       if (!acessoMudou) return false;
       await db.prontuarios.put({
         ...local,
         status: novoStatus,
         desfechoEnvio: (remoto.secoes?.conclusao as { tipoDesfecho?: LocalProntuario["desfechoEnvio"] } | undefined)?.tipoDesfecho,
+        ...camposDeRevisao(remoto),
         ...acesso,
         professorSupervisorId: remoto.professorSupervisorId ?? undefined,
         professorSupervisorNome: remoto.professorSupervisorNome ?? undefined,
-        sinalizadoDuplicidade: remoto.sinalizadoDuplicidade === 1,
-        duplicidadeEmAnalise: remoto.duplicidadeEmAnalise === 1,
         ...camposDeTransferencia(remoto, local),
         vistoPeloAluno: novoStatus === local.status ? local.vistoPeloAluno : false,
       });

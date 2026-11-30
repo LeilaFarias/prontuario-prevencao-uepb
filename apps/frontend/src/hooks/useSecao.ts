@@ -1,14 +1,17 @@
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useReducer, useRef, useState } from "react";
 import { useForm, type DefaultValues, type FieldValues, type UseFormReturn } from "react-hook-form";
 import type { z } from "zod";
 import type { SecaoId } from "@prontuario/shared";
 import { lerProntuarioDecifrado, type LocalProntuario } from "../db/dexie";
 import { acessoVigente } from "../lib/acesso";
 import { confirmarInvalidacaoAssinatura } from "../lib/invalidacaoAssinatura";
-import { AcessoExpiradoError, salvarSecaoLocal, type CabecalhoPaciente } from "../sync/queue";
+import { EdicaoProfessorContext } from "../lib/edicaoProfessor";
+import { AcessoExpiradoError, AppBloqueadoError, salvarSecaoLocal, type CabecalhoPaciente } from "../sync/queue";
 
 const DEBOUNCE_MS = 800;
+const RETRY_SALVAR_MS = 3_000;
+const MAX_TENTATIVAS_SALVAR = 3;
 
 const salvadoresAtivos = new Set<() => Promise<void>>();
 
@@ -53,10 +56,13 @@ export function useSecao<T extends SchemaSecao>(
   const form = useForm<V>({ defaultValues: inicial as unknown as DefaultValues<V> });
   const { watch, getValues, reset } = form;
 
-  const somenteLeitura =
-    prontuario.status === "enviado" ||
-    prontuario.status === "transferido" ||
-    (prontuario.status !== "em_andamento" && !acessoVigente(prontuario));
+  const edicaoProfessor = useContext(EdicaoProfessorContext);
+
+  const somenteLeitura = edicaoProfessor
+    ? false
+    : prontuario.status === "enviado" ||
+      prontuario.status === "transferido" ||
+      (prontuario.status !== "em_andamento" && !acessoVigente(prontuario));
 
   const assinadoRef = useRef(false);
   assinadoRef.current = prontuario.status === "assinado";
@@ -80,6 +86,7 @@ export function useSecao<T extends SchemaSecao>(
   const timer = useRef<number | undefined>(undefined);
   const ultimoSalvo = useRef<string>(JSON.stringify(inicial));
   const emAndamento = useRef(0);
+  const falhasSalvar = useRef(0);
   const montado = useRef(true);
 
   const salvar = useCallback(async () => {
@@ -109,24 +116,40 @@ export function useSecao<T extends SchemaSecao>(
         return;
       }
 
-      await salvarSecaoLocal(
-        prontuario.id,
-        secaoId,
-        JSON.parse(json) as Record<string, unknown>,
-        opcoesRef.current?.cabecalho?.(valores),
-      );
+      if (edicaoProfessor) {
+        await edicaoProfessor.salvarSecao(secaoId, JSON.parse(json) as Record<string, unknown>);
+      } else {
+        await salvarSecaoLocal(
+          prontuario.id,
+          secaoId,
+          JSON.parse(json) as Record<string, unknown>,
+          opcoesRef.current?.cabecalho?.(valores),
+        );
+      }
 
+      falhasSalvar.current = 0;
       if (montado.current) setSalvoEm(Date.now());
     } catch (err) {
       if (err instanceof AcessoExpiradoError) restaurar();
-      else ultimoSalvo.current = anterior;
+      else {
+        ultimoSalvo.current = anterior;
+        console.error("[useSecao] falha ao salvar a seção:", err);
+        if (
+          !(err instanceof AppBloqueadoError) &&
+          montado.current &&
+          falhasSalvar.current < MAX_TENTATIVAS_SALVAR
+        ) {
+          falhasSalvar.current += 1;
+          timer.current = window.setTimeout(() => void salvarRef.current(), RETRY_SALVAR_MS);
+        }
+      }
     } finally {
       emAndamento.current -= 1;
       if (montado.current && timer.current === undefined && emAndamento.current === 0) {
         setSalvando(false);
       }
     }
-  }, [getValues, reset, prontuario.id, secaoId]);
+  }, [getValues, reset, prontuario.id, secaoId, edicaoProfessor]);
 
   const salvarRef = useRef(salvar);
   salvarRef.current = salvar;
@@ -173,6 +196,7 @@ export function useSecao<T extends SchemaSecao>(
       primeiraExecucao.current = false;
       return;
     }
+    if (edicaoProfessor) return;
 
     let ativo = true;
 
@@ -195,7 +219,7 @@ export function useSecao<T extends SchemaSecao>(
     return () => {
       ativo = false;
     };
-  }, [secaoNoDexie, prontuario.id, secaoId, getValues, reset, ler]);
+  }, [secaoNoDexie, prontuario.id, secaoId, getValues, reset, ler, edicaoProfessor]);
 
   return { ...form, salvando, salvoEm, somenteLeitura };
 }

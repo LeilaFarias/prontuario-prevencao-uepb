@@ -3,14 +3,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
 import { Bell, Check, Plus, RefreshCw, RotateCcw, WifiOff, X } from "lucide-react";
 import BottomSheet from "../components/BottomSheet";
-import DevolucaoAlunoModal from "../components/DevolucaoAlunoModal";
 import ProntuarioCard from "../components/ProntuarioCard";
+import { SkeletonCardLista } from "../components/Skeleton";
 import { db, type LocalProntuario } from "../db/dexie";
 import { useNotificacoes } from "../hooks/useNotificacoes";
 import { useSyncDown } from "../hooks/useSyncDown";
 import { ACESSO_EXPIRADO_EVENT, acessoVigente, prontuarioBloqueado } from "../lib/acesso";
 import { getSession } from "../lib/session";
-import { criarProntuarioLocal, descartarRascunhoLocal, marcarComoVisto, reabrirParaCorrecao } from "../sync/queue";
+import { criarProntuarioLocal, descartarRascunhoLocal, marcarComoVisto } from "../sync/queue";
 
 function Aviso({
   tom,
@@ -69,6 +69,18 @@ function passaNoFiltro(p: LocalProntuario, filtro: Filtro): boolean {
   }
 }
 
+function EsqueletoLista() {
+  return (
+    <ul className="flex flex-col gap-2.5" aria-busy="true" aria-label="Carregando prontuários">
+      {[0, 1, 2].map((i) => (
+        <li key={i}>
+          <SkeletonCardLista />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function iniciais(nome: string | undefined): string {
   const partes = (nome ?? "").trim().split(/\s+/).filter(Boolean);
   if (partes.length === 0) return "?";
@@ -81,10 +93,9 @@ export default function ListaProntuarios() {
   const sessao = getSession();
   const usuario = sessao?.user;
 
-  useSyncDown();
+  const { sincronizando } = useSyncDown();
   const { notificacoes, dispensar: dispensarNotificacao } = useNotificacoes();
 
-  const [devolvidoId, setDevolvidoId] = useState<string | null>(null);
   const [descartandoId, setDescartandoId] = useState<string | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -120,35 +131,19 @@ export default function ListaProntuarios() {
     [usuario?.id],
   );
 
+  const carregando = prontuarios === undefined || (prontuarios.length === 0 && sincronizando);
+
   const visiveis = prontuarios?.filter((p) => passaNoFiltro(p, filtro)) ?? [];
   const rotuloContagem = `${visiveis.length} ${visiveis.length === 1 ? "prontuário" : "prontuários"}`;
 
-  const devolvido = prontuarios?.find((p) => p.id === devolvidoId);
   const devolvidosNovos = prontuarios?.filter((p) => p.status === "devolvido" && !p.vistoPeloAluno) ?? [];
   const assinadosNovos = prontuarios?.filter((p) => p.status === "assinado" && !p.vistoPeloAluno) ?? [];
 
   const dispensar = (itens: LocalProntuario[]) => void Promise.all(itens.map((p) => marcarComoVisto(p.id)));
 
-  function abrirDevolucao(p: LocalProntuario) {
-    void marcarComoVisto(p.id);
-    setDevolvidoId(p.id);
-  }
-
   function abrirProntuario(p: LocalProntuario) {
-    if (p.status === "devolvido") return abrirDevolucao(p);
-    if (p.status === "assinado") void marcarComoVisto(p.id);
+    if (p.status === "devolvido" || p.status === "assinado") void marcarComoVisto(p.id);
     navigate(`/prontuario/${p.id}`);
-  }
-
-  async function corrigir(p: LocalProntuario) {
-    await reabrirParaCorrecao(p.id);
-    setDevolvidoId(null);
-    navigate(`/prontuario/${p.id}`);
-  }
-
-  function verFicha(p: LocalProntuario) {
-    setDevolvidoId(null);
-    navigate(`/prontuario/${p.id}?modo=leitura`);
   }
 
   function solicitarAcesso(p: LocalProntuario) {
@@ -257,7 +252,7 @@ export default function ListaProntuarios() {
             tom="bg-alt-tint text-alt"
             icone={<RotateCcw size={16} />}
             texto={textoAviso(devolvidosNovos.length, "foi devolvido para correção", "foram devolvidos para correção")}
-            onVer={() => abrirDevolucao(devolvidosNovos[0]!)}
+            onVer={() => abrirProntuario(devolvidosNovos[0]!)}
             onDispensar={() => dispensar(devolvidosNovos)}
           />
         )}
@@ -279,7 +274,9 @@ export default function ListaProntuarios() {
           />
         )}
 
-        {prontuarios && prontuarios.length === 0 && (
+        {carregando && <EsqueletoLista />}
+
+        {!carregando && prontuarios && prontuarios.length === 0 && (
           <div className="my-auto flex flex-col items-center rounded-card border border-line-soft bg-raised px-6 py-10 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary-tint text-primary">
               <Plus size={26} />
@@ -307,7 +304,6 @@ export default function ListaProntuarios() {
                       prontuario={p}
                       onAbrir={() => abrirProntuario(p)}
                       onSolicitarAcesso={() => solicitarAcesso(p)}
-                      onCorrigir={() => void corrigir(p)}
                       onDescartar={() => setDescartandoId(p.id)}
                     />
                   </li>
@@ -343,15 +339,6 @@ export default function ListaProntuarios() {
         </div>
       </BottomSheet>
 
-      {devolvido && (
-        <DevolucaoAlunoModal
-          open
-          onClose={() => setDevolvidoId(null)}
-          prontuario={devolvido}
-          onCorrigir={() => void corrigir(devolvido)}
-          onVerFicha={() => verFicha(devolvido)}
-        />
-      )}
     </div>
   );
 }

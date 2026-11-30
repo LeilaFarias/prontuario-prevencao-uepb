@@ -4,6 +4,7 @@ import { aplicarRemoto, buscarDetalhe, estaOnline } from "../sync/down";
 import { notifyChanged } from "../sync/queue";
 
 const DEBOUNCE_ONLINE_MS = 2_000;
+const ESPERAS_RETRY_MS = [2_000, 5_000, 10_000];
 
 export function useProntuarioSync(id: string | undefined): {
   carregando: boolean;
@@ -16,10 +17,12 @@ export function useProntuarioSync(id: string | undefined): {
   const [versao, setVersao] = useState(0);
   const montado = useRef(true);
   const emVoo = useRef<{ id: string; promessa: Promise<void> } | null>(null);
+  const falhou = useRef(false);
 
   const buscar = useCallback((): Promise<void> => {
     if (!id) return Promise.resolve();
     if (!estaOnline()) {
+      falhou.current = false;
       if (montado.current) setSemConexao(true);
       return Promise.resolve();
     }
@@ -29,6 +32,7 @@ export function useProntuarioSync(id: string | undefined): {
       try {
         const remoto = await buscarDetalhe(id);
         const alterou = await aplicarRemoto(remoto);
+        falhou.current = false;
         if (montado.current) {
           startTransition(() => {
             setSemConexao(false);
@@ -37,7 +41,11 @@ export function useProntuarioSync(id: string | undefined): {
         }
         if (alterou) notifyChanged();
       } catch (err) {
-        if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return;
+        if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
+          falhou.current = false;
+          return;
+        }
+        falhou.current = true;
         if (montado.current) setSemConexao(true);
         console.warn("[prontuarioSync] falhou:", err);
       } finally {
@@ -50,11 +58,22 @@ export function useProntuarioSync(id: string | undefined): {
 
   useEffect(() => {
     montado.current = true;
+    let cancelado = false;
+    let agendadoRetry: number | undefined;
     if (id && estaOnline()) {
       setCarregando(true);
-      void buscar().finally(() => {
+      void (async () => {
+        await buscar();
         if (montado.current) setCarregando(false);
-      });
+        for (const espera of ESPERAS_RETRY_MS) {
+          if (cancelado || !falhou.current) return;
+          await new Promise<void>((resolve) => {
+            agendadoRetry = window.setTimeout(resolve, espera);
+          });
+          if (cancelado) return;
+          await buscar();
+        }
+      })();
     } else {
       setCarregando(false);
     }
@@ -73,6 +92,8 @@ export function useProntuarioSync(id: string | undefined): {
 
     return () => {
       montado.current = false;
+      cancelado = true;
+      window.clearTimeout(agendadoRetry);
       window.clearTimeout(agendado);
       window.removeEventListener("online", aoFicarOnline);
       window.removeEventListener("offline", aoFicarOffline);

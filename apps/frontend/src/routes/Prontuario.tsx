@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRightLeft, Check, Clock, RefreshCw, RotateCcw, Send, Unlock, X } from "lucide-react";
+import { ArrowRightLeft, Check, Clock, RefreshCw, Send, Unlock, X } from "lucide-react";
 import { SECOES, type SecaoId } from "@prontuario/shared";
 import Consentimento from "../components/ficha/Consentimento";
 import Conclusao from "../components/ficha/Conclusao";
@@ -15,7 +15,7 @@ import Plano from "../components/ficha/Plano";
 import Sangramento from "../components/ficha/Sangramento";
 import Procedimentos from "../components/ficha/Procedimentos";
 import AvisoInvalidacaoAssinatura from "../components/AvisoInvalidacaoAssinatura";
-import DevolucaoAlunoModal from "../components/DevolucaoAlunoModal";
+import CardCorrecao from "../components/CardCorrecao";
 import EnviarProntuarioModal from "../components/EnviarProntuarioModal";
 import HistoricoSecao from "../components/HistoricoSecao";
 import SolicitarAcessoModal from "../components/SolicitarAcessoModal";
@@ -72,7 +72,6 @@ export default function Prontuario() {
   const modoLeitura = params.get("modo") === "leitura";
   const { carregando: sincronizando, semConexao, versao, recarregar } = useProntuarioSync(id);
   const { puxando, atualizando } = usePuxarParaAtualizar(recarregar);
-  const [verDevolucao, setVerDevolucao] = useState(false);
   const [modalSolicitar, setModalSolicitar] = useState(false);
   const [confirmacaoAberta, setConfirmacaoAberta] = useState(false);
   const resolverConfirmacao = useRef<((ok: boolean) => void) | null>(null);
@@ -168,6 +167,7 @@ export default function Prontuario() {
 
   const jaVisto = vivo?.vistoPeloAluno;
   const statusAoVivo = vivo?.status;
+  const devolvidoEmAoVivo = vivo?.devolvidoEm;
   const pendenteAoVivo = vivo ? pedidoPendente(vivo) : false;
   const vigenteAoVivo = vivo ? acessoVigente(vivo) : false;
   const recusadoAoVivo = vivo ? pedidoRecusado(vivo) : false;
@@ -275,6 +275,12 @@ export default function Prontuario() {
     if (id && statusAoVivo === "assinado" && !jaVisto) void marcarComoVisto(id);
   }, [id, statusAoVivo, jaVisto]);
 
+  useEffect(() => {
+    if (id && statusAoVivo === "devolvido" && devolvidoEmAoVivo && vigenteAoVivo && !modoLeitura) {
+      void reabrirParaCorrecao(id);
+    }
+  }, [id, statusAoVivo, devolvidoEmAoVivo, vigenteAoVivo, modoLeitura]);
+
   function irPara(i: number) {
     void salvarPendente();
     setIndice(i);
@@ -318,7 +324,18 @@ export default function Prontuario() {
     return (
       <div className="flex flex-1 flex-col">
         <Topbar titulo="Prontuário" onVoltar={() => navigate("/prontuarios")} />
-        <p className="px-6 pt-4 text-[14px] text-ink-soft">Prontuário não encontrado neste aparelho.</p>
+        <p role="status" className="px-6 pt-4 text-[14px] text-ink-soft">
+          {semConexao
+            ? "Não foi possível baixar este prontuário agora. Verifique a conexão e tente novamente."
+            : "Prontuário não encontrado neste aparelho."}
+        </p>
+        {semConexao && (
+          <div className="px-6 pt-3">
+            <button type="button" className="btn-primary" onClick={() => void recarregar()}>
+              Tentar de novo
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -413,11 +430,6 @@ export default function Prontuario() {
 
   const quandoAssinado = formatarDataHoraCompleta(atual.assinadoEm);
 
-  async function corrigir() {
-    await reabrirParaCorrecao(atual.id);
-    setVerDevolucao(false);
-  }
-
   const PILL = "inline-flex w-fit items-center gap-1.5 rounded-pill px-3 py-1 text-[12px] font-semibold";
 
   const bannerStatus =
@@ -442,30 +454,22 @@ export default function Prontuario() {
         </span>
         <p className="text-[12px] text-ink-soft">Somente leitura.</p>
       </div>
-    ) : status === "devolvido" ? (
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={`${PILL} bg-alt-tint text-alt`}>
-          <RotateCcw size={12} aria-hidden="true" />
-          {atual.devolvidoPorNome ? `Devolvido por ${atual.devolvidoPorNome}` : "Devolvido"}
-        </span>
-        <button
-          type="button"
-          className="text-[12.5px] font-semibold text-alt underline"
-          onClick={() => setVerDevolucao(true)}
-        >
-          Ver comentário
-        </button>
-        <button
-          type="button"
-          className="text-[12.5px] font-semibold text-primary underline"
-          onClick={() => void corrigir()}
-        >
-          Corrigir
-        </button>
-      </div>
     ) : null;
 
+  const devolucao =
+    status === "devolvido"
+      ? {
+          devolvidoEm: atual.devolvidoEm,
+          devolvidoPorNome: atual.devolvidoPorNome,
+          motivoDevolucao: atual.motivoDevolucao,
+          comentarioDevolucao: atual.comentarioDevolucao,
+        }
+      : status === "em_andamento" && (atual.devolucaoAnterior?.devolvidoEm || atual.devolucaoAnterior?.comentarioDevolucao)
+        ? atual.devolucaoAnterior
+        : undefined;
+
   const secao = SECOES[indice]!;
+  const ultimaSecao = indice === SECOES.length - 1;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -475,7 +479,7 @@ export default function Prontuario() {
         tituloClassName="text-[18px]"
         onVoltar={() => navigate("/prontuarios")}
       />
-      <StatusBar className="mx-5 mb-2" />
+      <StatusBar className="mx-5 mb-2" salvoEmPadrao={atual.atualizadoEm} />
 
       {semConexao && (
         <p role="status" className="mx-5 mb-2 rounded-lg bg-alt-tint px-3 py-1.5 text-[12.5px] text-alt">
@@ -493,6 +497,12 @@ export default function Prontuario() {
       )}
 
       {bannerStatus && <div className="mx-5 mb-2">{bannerStatus}</div>}
+
+      {devolucao && (
+        <div className="mx-5 mb-2">
+          <CardCorrecao prontuarioId={atual.id} devolucao={devolucao} />
+        </div>
+      )}
 
       {avisoAprovado && (
         <div role="status" className="banner-ok mx-5 mb-2 flex items-center gap-2">
@@ -606,14 +616,18 @@ export default function Prontuario() {
           <button type="button" className="btn-ghost" disabled={indice === 0} onClick={() => irPara(indice - 1)}>
             Anterior
           </button>
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={indice === SECOES.length - 1}
-            onClick={() => irPara(indice + 1)}
-          >
-            Próxima
-          </button>
+          {ultimaSecao ? (
+            <p
+              role="status"
+              className="flex items-center justify-center rounded-field border border-dashed border-line px-3 text-[13px] font-semibold text-ink-soft"
+            >
+              Fim da ficha
+            </p>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => irPara(indice + 1)}>
+              Próxima
+            </button>
+          )}
         </div>
         {!somenteLeitura && status === "em_andamento" && (
           <button type="button" className="btn-primary" onClick={() => void abrirEnvio()}>
@@ -622,16 +636,6 @@ export default function Prontuario() {
           </button>
         )}
       </footer>
-
-      {status === "devolvido" && (
-        <DevolucaoAlunoModal
-          open={verDevolucao}
-          onClose={() => setVerDevolucao(false)}
-          prontuario={atual}
-          onCorrigir={() => void corrigir()}
-          onVerFicha={() => setVerDevolucao(false)}
-        />
-      )}
 
       <AvisoInvalidacaoAssinatura
         open={confirmacaoAberta}

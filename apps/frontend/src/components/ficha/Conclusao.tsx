@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Controller, useWatch } from "react-hook-form";
-import { useLiveQuery } from "dexie-react-hooks";
 import { Plus, X } from "lucide-react";
 import { conclusaoSchema, type FotoAnexo } from "@prontuario/shared";
-import { lerProntuarioDecifrado, type LocalProntuario } from "../../db/dexie";
+import type { LocalProntuario } from "../../db/dexie";
+import { useProntuarioFicha } from "../../hooks/useProntuarioFicha";
 import { useSecao } from "../../hooks/useSecao";
 import { useSyncStatus } from "../../hooks/useSyncStatus";
 import { comprimirImagem, ErroImagem } from "../../lib/imagem";
@@ -13,6 +13,7 @@ import CampoTexto from "./CampoTexto";
 import GrupoFicha from "./GrupoFicha";
 import SegmentedToggle from "./SegmentedToggle";
 import { validarEnvio } from "../../lib/validarEnvio";
+import { EsqueletoSecao } from "../Skeleton";
 
 const MAX_FOTOS = 9;
 const QUALIDADE_FOTO = 0.75;
@@ -152,9 +153,9 @@ function FormularioConclusao({ prontuario }: { prontuario: LocalProntuario }) {
           role="status"
           className="rounded-card border border-primary/25 bg-primary-tint px-3.5 py-3 text-[12.5px] leading-relaxed text-ink"
         >
-          <p className="font-semibold">Não conseguiu finalizar a ficha nesta aula?</p>
+          <p className="font-semibold">Ainda há campos pendentes na ficha.</p>
           <p className="mt-1">
-            Não precisa enviar agora. Você pode continuar preenchendo a ficha até a próxima aula e enviá-la quando estiver concluída.
+            Se Algum um exame será concluído no retorno do paciente, você pode enviar a ficha assim mesmo: o professor poderá devolvê-la para você concluir.
           </p>
         </div>
       )}
@@ -229,6 +230,24 @@ function FormularioConclusao({ prontuario }: { prontuario: LocalProntuario }) {
             />
           </>
         )}
+      </GrupoFicha>
+
+      <GrupoFicha titulo="Observações Adicionais">
+        <Controller
+          control={control}
+          name="informacoesAdicionais"
+          render={({ field }) => (
+            <CampoTexto
+              label="Informações adicionais"
+              value={field.value}
+              onChange={field.onChange}
+              placeholder="Registre outras informações relevantes, peculiaridades do caso, etc."
+              multiline
+              rows={4}
+              disabled={somenteLeitura}
+            />
+          )}
+        />
       </GrupoFicha>
 
       <GrupoFicha titulo="Anexos fotográficos" subtitulo="Fotos clínicas (ex. raio-x)">
@@ -309,7 +328,7 @@ function FormularioConclusao({ prontuario }: { prontuario: LocalProntuario }) {
 }
 
 export default function Conclusao({ prontuarioId }: { prontuarioId: string }) {
-  const prontuario = useLiveQuery(() => lerProntuarioDecifrado(prontuarioId), [prontuarioId]);
-  if (!prontuario) return null;
+  const prontuario = useProntuarioFicha(prontuarioId);
+  if (!prontuario) return <EsqueletoSecao />;
   return <FormularioConclusao prontuario={prontuario} />;
 }
