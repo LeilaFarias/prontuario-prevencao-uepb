@@ -155,7 +155,7 @@ function FormularioConclusao({ prontuario }: { prontuario: LocalProntuario }) {
         >
           <p className="font-semibold">Ainda há campos pendentes na ficha.</p>
           <p className="mt-1">
-            Se Algum um exame será concluído no retorno do paciente, você pode enviar a ficha assim mesmo: o professor poderá devolvê-la para você concluir.
+            Se algum exame será concluído no retorno do paciente, você pode enviar a ficha assim mesmo: o professor poderá devolvê-la para você concluir.
           </p>
         </div>
       )}
