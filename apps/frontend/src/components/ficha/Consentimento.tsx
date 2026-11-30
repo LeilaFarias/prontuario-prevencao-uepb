@@ -178,7 +178,7 @@ function FormularioConsentimento({
           )}
         />
         {texto("alunoOperador", "Aluno operador", { permiteMarcador: false })}
-        {texto("alunoAuxiliar", "Aluno auxiliar")}
+        {texto("alunoAuxiliar", "Aluno auxiliar", { permiteMarcador: false })}
       </GrupoFicha>
 
       <section aria-labelledby="titulo-termo" className="rounded-card border border-line bg-raised p-4">

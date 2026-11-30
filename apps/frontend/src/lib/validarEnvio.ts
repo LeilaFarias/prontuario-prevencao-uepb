@@ -74,7 +74,7 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
     if (!preenchido(v.nomeCompleto)) faltas.push("nome completo");
     if (!preenchido(v.dataNascimento)) faltas.push("data de nascimento");
     if (v.sexo !== "feminino" && v.sexo !== "masculino") faltas.push("sexo");
-    if (!preenchido(v.cpfCrianca)) faltas.push("CPF da criança");
+    if (!preenchido(v.cpfCrianca)) faltas.push("CPF do paciente");
     if (!preenchido(v.cartaoSus)) faltas.push("número do Cartão SUS");
     if (v.estudante == null) faltas.push("se é estudante");
     if (v.estudante === true) {

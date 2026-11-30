@@ -155,7 +155,7 @@ function FormularioDadosPessoais({ prontuario }: { prontuario: LocalProntuario }
           name="cpfCrianca"
           render={({ field }) => (
             <CampoTexto
-              label="CPF da criança"
+              label="CPF"
               value={formatarCpf(field.value)}
               onChange={(v) => field.onChange(limparCpf(v))}
               placeholder="000.000.000-00"
