@@ -376,14 +376,6 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
                 <div role="note" className="rounded-card border border-line bg-raised px-3.5 py-3 text-[12.5px] leading-relaxed text-ink">
                   Modo de edição: as alterações são salvas no servidor e ficam registradas no histórico de auditoria.
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <button type="button" className="btn-ghost" disabled={cancelando} onClick={() => void cancelarEdicao()}>
-                    Cancelar edição
-                  </button>
-                  <button type="button" className="btn-ghost" disabled={cancelando} onClick={() => setModalConcluir(true)}>
-                    Concluir edição
-                  </button>
-                </div>
               </>
             ) : (
               <button type="button" className="btn-ghost" disabled={offline} onClick={iniciarEdicao}>
@@ -438,39 +430,50 @@ function ConteudoRevisao({ prontuario, onAtualizar }: ConteudoProps) {
             Próxima
           </button>
         </div>
-        {aguardando ? (
-          <>
-            {podeAgir && !offline && (editando || salvandoAlteracoes) && (
-              <p role="status" className="mb-2 text-[12px] text-ink-soft">
-                Conclua a edição e aguarde o salvamento para assinar ou devolver.
-              </p>
-            )}
-            {offline && podeAgir && (
-              <p role="status" className="mb-2 flex items-center gap-1.5 text-[12px] text-ink-soft">
-                <WifiOff size={13} aria-hidden="true" />
-                Sem conexão — conecte-se para assinar ou devolver
-              </p>
-            )}
+      {aguardando ? (
+        <>
+          {podeAgir && !offline && (editando || salvandoAlteracoes) && (
+            <p role="status" className="mb-2 text-[12px] text-ink-soft">
+              Conclua a edição e aguarde o salvamento para assinar ou devolver.
+            </p>
+          )}
+          {offline && podeAgir && (
+            <p role="status" className="mb-2 flex items-center gap-1.5 text-[12px] text-ink-soft">
+              <WifiOff size={13} aria-hidden="true" />
+              Sem conexão — conecte-se para assinar ou devolver
+            </p>
+          )}
+          {editando && podeEditar ? (
             <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                className="btn-ghost"
-                disabled={bloqueado}
-                title={offline ? "Sem conexão — conecte-se para devolver" : undefined}
-                onClick={() => setModalDevolver(true)}
-              >
-                Devolver
+              <button type="button" className="btn-ghost" disabled={cancelando} onClick={() => void cancelarEdicao()}>
+                Cancelar edição
               </button>
-              <button
-                type="button"
-                className="btn-prof"
-                disabled={bloqueado}
-                title={offline ? "Sem conexão — conecte-se para assinar" : undefined}
-                onClick={() => setModalAssinar(true)}
-              >
-                Assinar prontuário
+              <button type="button" className="btn-prof" disabled={cancelando} onClick={() => setModalConcluir(true)}>
+                Concluir edição
               </button>
             </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  disabled={bloqueado}
+                  title={offline ? "Sem conexão — conecte-se para devolver" : undefined}
+                  onClick={() => setModalDevolver(true)}
+                >
+                  Devolver
+                </button>
+                <button
+                  type="button"
+                  className="btn-prof"
+                  disabled={bloqueado}
+                  title={offline ? "Sem conexão — conecte-se para assinar" : undefined}
+                  onClick={() => setModalAssinar(true)}
+                >
+                  Assinar prontuário
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <button type="button" className="btn-ghost" onClick={voltarParaFila}>
