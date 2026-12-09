@@ -44,7 +44,7 @@ function InputNumerico({
         inputMode="numeric"
         autoComplete="off"
         maxLength={3}
-        placeholder="0"
+        placeholder="-"
         value={value}
         disabled={disabled}
         aria-label={descricao}

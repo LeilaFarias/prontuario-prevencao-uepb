@@ -128,8 +128,8 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
     if (v.escovaDiariamente == null) faltas.push("se escova os dentes diariamente");
     if (v.escovaDiariamente === true) {
       if (!preenchido(v.frequenciaEscovacao)) faltas.push("frequência de escovação");
-      if (!(v.recursosUtilizados?.length)) faltas.push("recursos utilizados na higiene bucal");
     }
+    if (!(v.recursosUtilizados?.length)) faltas.push("recursos utilizados na higiene bucal");
     const habitos = v.habitosParafuncionais ?? [];
     if (habitos.length === 0) faltas.push("hábitos parafuncionais (marque um hábito ou \"Nenhum\")");
     else if (habitos.some((h) => h !== NENHUM_HABITO) && !preenchido(v.frequenciaHabitos)) {
