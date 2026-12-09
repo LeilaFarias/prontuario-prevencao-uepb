@@ -49,13 +49,11 @@ export default function HistoriaOdontologicaLeitura({ dados }: { dados: Historia
 
         <CampoLeitura label="Escova diariamente?" valor={dados.escovaDiariamente} />
         {dados.escovaDiariamente === true && (
-          <>
-            <CampoLeitura label="Frequência" valor={rotuloDe(dados.frequenciaEscovacao, FREQUENCIA)} />
-            <CampoLeitura label="Recursos utilizados">
-              <ChipsLeitura valores={rotulosDe(dados.recursosUtilizados, RECURSOS)} />
-            </CampoLeitura>
-          </>
+          <CampoLeitura label="Frequência" valor={rotuloDe(dados.frequenciaEscovacao, FREQUENCIA)} />
         )}
+        <CampoLeitura label="Recursos utilizados">
+          <ChipsLeitura valores={rotulosDe(dados.recursosUtilizados, RECURSOS)} />
+        </CampoLeitura>
       </GrupoFicha>
 
       <GrupoFicha eyebrow="2.2.1" titulo="Hábitos parafuncionais">

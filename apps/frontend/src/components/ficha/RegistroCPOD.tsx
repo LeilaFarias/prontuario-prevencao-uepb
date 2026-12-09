@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import type { RegistroCPODDados } from "@prontuario/shared";
 import { formatarDataBR } from "../../lib/data";
 import CampoData from "./CampoData";
@@ -44,7 +44,7 @@ function InputNumerico({
         inputMode="numeric"
         autoComplete="off"
         maxLength={3}
-        placeholder="0"
+        placeholder="-"
         value={value}
         disabled={disabled}
         aria-label={descricao}
@@ -57,10 +57,40 @@ function InputNumerico({
   );
 }
 
+function ToggleNaoSeAplica({
+  marcado,
+  onChange,
+  disabled,
+  descricao,
+}: {
+  marcado: boolean;
+  onChange: (marcado: boolean) => void;
+  disabled: boolean;
+  descricao: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={marcado}
+      aria-label={descricao}
+      disabled={disabled}
+      onClick={() => onChange(!marcado)}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-[12.5px] font-medium transition ${
+        disabled ? "cursor-not-allowed opacity-60" : ""
+      } ${marcado ? "border-primary bg-primary-tint font-semibold text-primary" : "border-line bg-raised text-ink-soft"}`}
+    >
+      {marcado && <Check size={12} aria-hidden="true" />}
+      Não se aplica
+    </button>
+  );
+}
+
 function resumoCalculo(registro: RegistroCPODDados): string {
   const partes: string[] = [];
-  if (registro.cpodManual.total !== "") partes.push(`CPO-D: ${registro.cpodManual.total}`);
-  if (registro.ceodManual.total !== "") partes.push(`ceo-d: ${registro.ceodManual.total}`);
+  if (registro.cpoNaoAvaliado) partes.push("CPO-D: -");
+  else if (registro.cpodManual.total !== "") partes.push(`CPO-D: ${registro.cpodManual.total}`);
+  if (registro.ceoNaoAvaliado) partes.push("ceo-d: -");
+  else if (registro.ceodManual.total !== "") partes.push(`ceo-d: ${registro.ceodManual.total}`);
   return partes.length > 0 ? partes.join(" · ") : "Cálculo não preenchido";
 }
 
@@ -82,6 +112,20 @@ export default function RegistroCPOD({
 
   const alterarCEOD = (chave: keyof RegistroCPODDados["ceodManual"], valor: string) =>
     onChange({ ceodManual: { ...registro.ceodManual, [chave]: valor } });
+
+  const alterarNaoAvaliadoCPOD = (marcado: boolean) =>
+    onChange(
+      marcado
+        ? { cpoNaoAvaliado: true, cpodManual: { C: "", P: "", O: "", total: "" } }
+        : { cpoNaoAvaliado: false },
+    );
+
+  const alterarNaoAvaliadoCEOD = (marcado: boolean) =>
+    onChange(
+      marcado
+        ? { ceoNaoAvaliado: true, ceodManual: { c: "", e: "", o: "", total: "" } }
+        : { ceoNaoAvaliado: false },
+    );
 
   const titulo = (
     <div className="min-w-0 flex-1 text-left">
@@ -148,23 +192,47 @@ export default function RegistroCPOD({
           <div className="border-t border-line-soft pt-4">
             <h4 className="mb-3 font-display text-[15px] font-semibold text-ink">Cálculo manual</h4>
 
-            <h5 className="text-[13px] font-semibold text-ink">CPO-D</h5>
-            <p className="mb-2.5 text-[11.5px] text-ink-faint">Dentes permanentes</p>
-            <div className="grid grid-cols-4 gap-2">
-              <InputNumerico rotulo="C" descricao="CPO-D: dentes cariados" value={registro.cpodManual.C} onChange={(v) => alterarCPOD("C", v)} disabled={disabled} />
-              <InputNumerico rotulo="P" descricao="CPO-D: dentes perdidos" value={registro.cpodManual.P} onChange={(v) => alterarCPOD("P", v)} disabled={disabled} />
-              <InputNumerico rotulo="O" descricao="CPO-D: dentes obturados" value={registro.cpodManual.O} onChange={(v) => alterarCPOD("O", v)} disabled={disabled} />
-              <InputNumerico rotulo="Total" descricao="CPO-D: total" value={registro.cpodManual.total} onChange={(v) => alterarCPOD("total", v)} disabled={disabled} />
+            <div className={`${registro.cpoNaoAvaliado ? "" : "mb-2.5"} flex items-center justify-between gap-3`}>
+              <div className="min-w-0">
+                <h5 className="text-[13px] font-semibold text-ink">CPO-D</h5>
+                <p className="text-[11.5px] text-ink-faint">Dentes permanentes</p>
+              </div>
+              <ToggleNaoSeAplica
+                marcado={registro.cpoNaoAvaliado}
+                onChange={alterarNaoAvaliadoCPOD}
+                disabled={disabled}
+                descricao="CPO-D: não se aplica"
+              />
             </div>
+            {!registro.cpoNaoAvaliado && (
+              <div className="grid grid-cols-4 gap-2">
+                <InputNumerico rotulo="C" descricao="CPO-D: dentes cariados" value={registro.cpodManual.C} onChange={(v) => alterarCPOD("C", v)} disabled={disabled} />
+                <InputNumerico rotulo="P" descricao="CPO-D: dentes perdidos" value={registro.cpodManual.P} onChange={(v) => alterarCPOD("P", v)} disabled={disabled} />
+                <InputNumerico rotulo="O" descricao="CPO-D: dentes obturados" value={registro.cpodManual.O} onChange={(v) => alterarCPOD("O", v)} disabled={disabled} />
+                <InputNumerico rotulo="Total" descricao="CPO-D: total" value={registro.cpodManual.total} onChange={(v) => alterarCPOD("total", v)} disabled={disabled} />
+              </div>
+            )}
 
-            <h5 className="mt-4 text-[13px] font-semibold text-ink">ceo-d</h5>
-            <p className="mb-2.5 text-[11.5px] text-ink-faint">Dentes decíduos</p>
-            <div className="grid grid-cols-4 gap-2">
-              <InputNumerico rotulo="c" descricao="ceo-d: dentes cariados" value={registro.ceodManual.c} onChange={(v) => alterarCEOD("c", v)} disabled={disabled} />
-              <InputNumerico rotulo="e" descricao="ceo-d: dentes extraídos" value={registro.ceodManual.e} onChange={(v) => alterarCEOD("e", v)} disabled={disabled} />
-              <InputNumerico rotulo="o" descricao="ceo-d: dentes obturados" value={registro.ceodManual.o} onChange={(v) => alterarCEOD("o", v)} disabled={disabled} />
-              <InputNumerico rotulo="Total" descricao="ceo-d: total" value={registro.ceodManual.total} onChange={(v) => alterarCEOD("total", v)} disabled={disabled} />
+            <div className={`${registro.ceoNaoAvaliado ? "" : "mb-2.5"} mt-4 flex items-center justify-between gap-3`}>
+              <div className="min-w-0">
+                <h5 className="text-[13px] font-semibold text-ink">ceo-d</h5>
+                <p className="text-[11.5px] text-ink-faint">Dentes decíduos</p>
+              </div>
+              <ToggleNaoSeAplica
+                marcado={registro.ceoNaoAvaliado}
+                onChange={alterarNaoAvaliadoCEOD}
+                disabled={disabled}
+                descricao="ceo-d: não se aplica"
+              />
             </div>
+            {!registro.ceoNaoAvaliado && (
+              <div className="grid grid-cols-4 gap-2">
+                <InputNumerico rotulo="c" descricao="ceo-d: dentes cariados" value={registro.ceodManual.c} onChange={(v) => alterarCEOD("c", v)} disabled={disabled} />
+                <InputNumerico rotulo="e" descricao="ceo-d: dentes extraídos" value={registro.ceodManual.e} onChange={(v) => alterarCEOD("e", v)} disabled={disabled} />
+                <InputNumerico rotulo="o" descricao="ceo-d: dentes obturados" value={registro.ceodManual.o} onChange={(v) => alterarCEOD("o", v)} disabled={disabled} />
+                <InputNumerico rotulo="Total" descricao="ceo-d: total" value={registro.ceodManual.total} onChange={(v) => alterarCEOD("total", v)} disabled={disabled} />
+              </div>
+            )}
 
             <p className="mt-3 text-[11.5px] text-ink-faint">
               Preencha os valores que você calculou manualmente. O professor fará a conferência na revisão.

@@ -11,9 +11,9 @@ import GrupoFicha from "./GrupoFicha";
 import SegmentedToggle from "./SegmentedToggle";
 import { EsqueletoSecao } from "../Skeleton";
 
-const OPCOES_SIM_NAO = [
-  { value: "sim", label: "Sim" },
-  { value: "nao", label: "Não" },
+const OPCOES_ABERTURA = [
+  { value: "sem", label: "Sem alteração" },
+  { value: "com", label: "Com alteração" },
 ] as const;
 
 const ESTRUTURAS = [
@@ -94,13 +94,13 @@ function FormularioExames({ prontuario }: { prontuario: LocalProntuario }) {
           render={({ field }) => (
             <SegmentedToggle
               label="Alteração da abertura bucal?"
-              value={field.value === null ? null : field.value ? "sim" : "nao"}
+              value={field.value === null ? null : field.value ? "com" : "sem"}
               onChange={(v) => {
-                const resposta = v === "sim";
+                const resposta = v === "com";
                 field.onChange(resposta);
                 if (!resposta) setValue("extraOral.aberturaObservacao", "Não se aplica");
               }}
-              options={OPCOES_SIM_NAO}
+              options={OPCOES_ABERTURA}
               disabled={somenteLeitura}
             />
           )}

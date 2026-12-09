@@ -169,7 +169,7 @@ function FormularioConsentimento({
           </p>
         </div>
 
-        {texto("semestreLetivo", "Semestre letivo", { placeholder: "2026.2", permiteMarcador: false })}
+        {texto("semestreLetivo", "Semestre letivo", { placeholder: "20xx.x", permiteMarcador: false })}
         <Controller
           control={control}
           name="professorSupervisor"

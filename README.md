@@ -8,6 +8,7 @@ permitindo que alunos registrem atendimentos e professores revisem e assinem.
 ## Sumário
 
 - [Visão geral](#visão-geral)
+- [Índices CPO-D e ceo-d](#índices-cpo-d-e-ceo-d)
 - [Stack](#stack)
 - [Requisitos](#requisitos)
 - [Como rodar](#como-rodar)
@@ -34,6 +35,20 @@ prontuários criados em um dispositivo apareçam em outro.
 | **Frontend** | Interface do aluno e do professor, PWA instalável, banco local e fila de sincronização |
 | **Backend** | API REST, autenticação, persistência, validação |
 | **Shared** | Schemas Zod e tipos TypeScript compartilhados entre front e back |
+
+## Índices CPO-D e ceo-d
+
+O **CPO-D** aplica-se a dentes **permanentes**; o **ceo-d**, a dentes **decíduos**.
+Em pacientes que têm apenas um tipo de dentição (por exemplo, criança só com
+dentes decíduos ou adulto só com permanentes), apenas um dos índices pode ser
+calculado. O outro deve ser marcado como **"Não se aplica"** no cálculo manual
+do registro.
+
+Ao marcar "Não se aplica", os campos do índice ficam desabilitados e sem valor
+(exibidos como "-"), o envio não exige o preenchimento desse índice e, na
+revisão, o professor vê o selo "Não se aplica" no índice correspondente, que
+não entra na conferência. Registros antigos continuam válidos: os dois índices
+são tratados como aplicáveis por padrão.
 
 ## Stack
 

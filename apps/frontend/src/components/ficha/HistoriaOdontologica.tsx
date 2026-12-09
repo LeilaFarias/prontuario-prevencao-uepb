@@ -45,11 +45,14 @@ export const ACOES_PREVENTIVAS: ReadonlyArray<OpcaoCheckbox> = [
   { value: "fluor", label: "Aplicação Tópica de Flúor" },
 ];
 
+const NENHUM_RECURSO = "nenhum";
+
 export const RECURSOS: ReadonlyArray<OpcaoCheckbox> = [
   { value: "escova", label: "Escova" },
   { value: "creme", label: "Creme dental" },
   { value: "fio", label: "Fio dental" },
   { value: "enxaguatorio", label: "Enxaguatório" },
+  { value: NENHUM_RECURSO, label: "Nenhum" },
 ];
 
 export const HABITOS: ReadonlyArray<OpcaoCheckbox> = [
@@ -104,6 +107,12 @@ function FormularioHistoriaOdontologica({ prontuario }: { prontuario: LocalPront
     }
     if (eraNenhum && getValues("frequenciaHabitos") === NAO_SE_APLICA) setValue("frequenciaHabitos", "");
     return novos.filter((h) => h !== NENHUM_HABITO);
+  };
+
+  const resolverRecursos = (novos: string[], anteriores: string[]): string[] => {
+    const marcouNenhum = novos.includes(NENHUM_RECURSO) && !anteriores.includes(NENHUM_RECURSO);
+    if (marcouNenhum) return [NENHUM_RECURSO];
+    return novos.filter((r) => r !== NENHUM_RECURSO);
   };
 
   const simNao = (name: ChaveSimNao, label: string, aoDesmarcar?: () => void) => (
@@ -224,39 +233,37 @@ function FormularioHistoriaOdontologica({ prontuario }: { prontuario: LocalPront
 
         {simNao("escovaDiariamente", "Escova os dentes diariamente?", () => {
           setValue("frequenciaEscovacao", null);
-          setValue("recursosUtilizados", []);
         })}
 
         {escova === true && (
-          <>
-            <Controller
-              control={control}
-              name="frequenciaEscovacao"
-              render={({ field }) => (
-                <SegmentedToggle
-                  label="Frequência"
-                  value={field.value}
-                  onChange={(v) => field.onChange(v)}
-                  options={OPCOES_FREQUENCIA}
-                  disabled={somenteLeitura}
-                />
-              )}
-            />
-            <Controller
-              control={control}
-              name="recursosUtilizados"
-              render={({ field }) => (
-                <CheckboxGroup
-                  label="Recursos utilizados"
-                  options={RECURSOS}
-                  values={field.value}
-                  onChange={field.onChange}
-                  disabled={somenteLeitura}
-                />
-              )}
-            />
-          </>
+          <Controller
+            control={control}
+            name="frequenciaEscovacao"
+            render={({ field }) => (
+              <SegmentedToggle
+                label="Frequência"
+                value={field.value}
+                onChange={(v) => field.onChange(v)}
+                options={OPCOES_FREQUENCIA}
+                disabled={somenteLeitura}
+              />
+            )}
+          />
         )}
+
+        <Controller
+          control={control}
+          name="recursosUtilizados"
+          render={({ field }) => (
+            <CheckboxGroup
+              label="Recursos utilizados"
+              options={RECURSOS}
+              values={field.value}
+              onChange={(novos) => field.onChange(resolverRecursos(novos, field.value))}
+              disabled={somenteLeitura}
+            />
+          )}
+        />
       </GrupoFicha>
 
       <GrupoFicha eyebrow="2.2.1" titulo="Hábitos parafuncionais">

@@ -184,7 +184,7 @@ function TelaCheia({ onClose, children }: { onClose: () => void; children: React
           className="flex items-center gap-1.5 rounded-full bg-paper px-3 py-1.5 text-[12px] font-semibold text-ink-soft"
         >
           <X size={14} aria-hidden="true" />
-          Fechar
+          Sair da tela cheia
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
