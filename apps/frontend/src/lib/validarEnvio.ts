@@ -221,10 +221,14 @@ const VERIFICADORES: Partial<Record<SecaoId, Verificador>> = {
       const faltas: string[] = [];
       if (!preenchido(r.data)) faltas.push("data");
       if (!Object.values(r.dentes ?? {}).some((codigo) => preenchido(codigo))) faltas.push("código em ao menos 1 dente");
-      const cpod = ler<{ C: string; P: string; O: string; total: string }>(r.cpodManual);
-      if (![cpod.C, cpod.P, cpod.O, cpod.total].every(preenchido)) faltas.push("cálculo manual do CPO-D (C, P, O e total)");
-      const ceod = ler<{ c: string; e: string; o: string; total: string }>(r.ceodManual);
-      if (![ceod.c, ceod.e, ceod.o, ceod.total].every(preenchido)) faltas.push("cálculo manual do ceo-d (c, e, o e total)");
+      if (r.cpoNaoAvaliado !== true) {
+        const cpod = ler<{ C: string; P: string; O: string; total: string }>(r.cpodManual);
+        if (![cpod.C, cpod.P, cpod.O, cpod.total].every(preenchido)) faltas.push("cálculo manual do CPO-D (C, P, O e total)");
+      }
+      if (r.ceoNaoAvaliado !== true) {
+        const ceod = ler<{ c: string; e: string; o: string; total: string }>(r.ceodManual);
+        if (![ceod.c, ceod.e, ceod.o, ceod.total].every(preenchido)) faltas.push("cálculo manual do ceo-d (c, e, o e total)");
+      }
       return faltas;
     };
 

@@ -60,6 +60,8 @@ function FormularioCPOD({ prontuario }: { prontuario: LocalProntuario }) {
       dentes: {},
       cpodManual: { C: "", P: "", O: "", total: "" },
       ceodManual: { c: "", e: "", o: "", total: "" },
+      cpoNaoAvaliado: false,
+      ceoNaoAvaliado: false,
     };
     setValue("registros", [...getValues("registros"), novo]);
     setAbertosManual(new Set([novo.id]));

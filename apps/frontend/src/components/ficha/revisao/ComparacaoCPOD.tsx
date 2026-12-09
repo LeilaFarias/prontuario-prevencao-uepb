@@ -11,6 +11,11 @@ function Grupo({ grupo }: { grupo: GrupoComparacao }) {
         <span role="rowheader" className="block text-[11px] font-bold uppercase tracking-wider text-prof">
           {grupo.titulo}
           <span className="ml-1.5 font-medium normal-case tracking-normal opacity-80">· {grupo.subtitulo}</span>
+          {grupo.naoAvaliado && (
+            <span className="ml-2 inline-flex items-center rounded-pill bg-paper px-2 py-0.5 text-[10.5px] font-semibold normal-case tracking-normal text-ink-soft">
+              Não se aplica
+            </span>
+          )}
         </span>
       </div>
 

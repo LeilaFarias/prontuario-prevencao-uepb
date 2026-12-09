@@ -15,6 +15,7 @@ export interface GrupoComparacao {
   subtitulo: string;
   linhas: LinhaComparacao[];
   semRegistro: boolean;
+  naoAvaliado: boolean;
 }
 
 export interface ComparacaoRegistro {
@@ -32,14 +33,15 @@ function montarGrupo(
   titulo: string,
   subtitulo: string,
   avaliados: number,
+  naoAvaliado: boolean,
   itens: ReadonlyArray<{ chave: string; rotulo: string; aluno: string; sistema: number; total?: boolean }>,
 ): GrupoComparacao {
-  const semRegistro = avaliados === 0 && itens.every((i) => i.aluno.trim() === "");
+  const semRegistro = naoAvaliado || (avaliados === 0 && itens.every((i) => i.aluno.trim() === ""));
   const linhas = itens.map((i) => {
     const l = montarLinha(i.chave, i.rotulo, i.aluno, i.sistema, i.total);
     return semRegistro ? { ...l, confere: true } : l;
   });
-  return { titulo, subtitulo, linhas, semRegistro };
+  return { titulo, subtitulo, linhas, semRegistro, naoAvaliado };
 }
 
 export function compararRegistroCPOD(registro: RegistroCPODDados): ComparacaoRegistro {
@@ -48,13 +50,13 @@ export function compararRegistroCPOD(registro: RegistroCPODDados): ComparacaoReg
   const m = registro.cpodManual;
   const d = registro.ceodManual;
 
-  const grupoCPOD = montarGrupo("CPO-D", "Dentes permanentes", cpod.avaliados, [
+  const grupoCPOD = montarGrupo("CPO-D", "Dentes permanentes", cpod.avaliados, registro.cpoNaoAvaliado, [
     { chave: "C", rotulo: "C · Cariados", aluno: m.C, sistema: cpod.C },
     { chave: "P", rotulo: "P · Perdidos", aluno: m.P, sistema: cpod.P },
     { chave: "O", rotulo: "O · Obturados", aluno: m.O, sistema: cpod.O },
     { chave: "total", rotulo: "Total", aluno: m.total, sistema: cpod.total, total: true },
   ]);
-  const grupoCEOD = montarGrupo("ceo-d", "Dentes decíduos", ceod.avaliados, [
+  const grupoCEOD = montarGrupo("ceo-d", "Dentes decíduos", ceod.avaliados, registro.ceoNaoAvaliado, [
     { chave: "c", rotulo: "c · Cariados", aluno: d.c, sistema: ceod.c },
     { chave: "e", rotulo: "e · Extraídos", aluno: d.e, sistema: ceod.e },
     { chave: "o", rotulo: "o · Obturados", aluno: d.o, sistema: ceod.o },

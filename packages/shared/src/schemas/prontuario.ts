@@ -352,6 +352,8 @@ export const registroCPODSchema = z.object({
   dentes: z.record(z.string(), z.string()).default({}),
   cpodManual: calculoManualCPODSchema.default({}),
   ceodManual: calculoManualCEODSchema.default({}),
+  cpoNaoAvaliado: z.boolean().default(false),
+  ceoNaoAvaliado: z.boolean().default(false),
 });
 
 export type RegistroCPODDados = z.infer<typeof registroCPODSchema>;
